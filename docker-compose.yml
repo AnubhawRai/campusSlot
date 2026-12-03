@@ -1,0 +1,22 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: campusslot-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_dev_password
+      MYSQL_DATABASE: campusslot_pro
+      MYSQL_USER: campusslot
+      MYSQL_PASSWORD: campusslot_dev_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - campusslot_mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ucampusslot", "-pcampusslot_dev_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  campusslot_mysqldata:

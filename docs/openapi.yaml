@@ -1,0 +1,275 @@
+openapi: 3.0.3
+info:
+  title: CampusSlot Pro API
+  version: 1.0.0
+  description: REST API for CampusSlot Pro — Smart Campus Resource Booking, Concurrency-Safe Conflict Detection, and AI Smart Resource Advisor.
+servers:
+  - url: http://localhost:5000/api
+    description: Local Development Server
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+paths:
+  /health:
+    get:
+      summary: Service health check
+      responses:
+        '200':
+          description: Service is healthy
+  /auth/register:
+    post:
+      summary: Register a new student account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                department: { type: string }
+      responses:
+        '201': { description: Account created and JWT issued }
+        '409': { description: Email already in use }
+  /auth/login:
+    post:
+      summary: Authenticate with password and receive JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Authenticated user and token }
+        '401': { description: Invalid credentials }
+  /auth/otp/request:
+    post:
+      summary: Request a 6-digit one-time login code for an existing account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200': { description: OTP generated (includes devOtp in non-production environments) }
+        '404': { description: Account not found }
+  /auth/otp/verify:
+    post:
+      summary: Verify 6-digit OTP and issue JWT session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email: { type: string, format: email }
+                otp: { type: string, pattern: '^\d{6}$' }
+      responses:
+        '200': { description: Authenticated user and token }
+        '401': { description: Invalid or expired OTP }
+  /auth/logout:
+    post:
+      summary: Stateless JWT logout acknowledgement
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Logged out }
+  /auth/me:
+    get:
+      summary: Get current authenticated user profile
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Current user object }
+    patch:
+      summary: Update current user's name, department, or password
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Updated user object }
+  /users:
+    get:
+      summary: List all users (Admin only)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: List of users }
+        '403': { description: Forbidden }
+  /users/{id}:
+    patch:
+      summary: Update user role or active status (Admin only)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: User updated }
+  /resources:
+    get:
+      summary: Search and filter campus resources with optional slot availability check
+      parameters:
+        - { name: type, in: query, schema: { type: string, enum: [CLASSROOM, COMPUTER_LAB, SEMINAR_HALL, MEETING_ROOM] } }
+        - { name: building, in: query, schema: { type: string } }
+        - { name: minCapacity, in: query, schema: { type: integer } }
+        - { name: equipment, in: query, schema: { type: string } }
+        - { name: startTime, in: query, schema: { type: string, format: date-time } }
+        - { name: endTime, in: query, schema: { type: string, format: date-time } }
+        - { name: onlyAvailable, in: query, schema: { type: boolean } }
+      responses:
+        '200': { description: Matching resources }
+    post:
+      summary: Create a campus resource (Admin only)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Resource created }
+  /resources/{id}:
+    get:
+      summary: Get resource details and scheduled slots
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Resource details and timetable }
+    patch:
+      summary: Update a campus resource (Admin only)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Resource updated }
+    delete:
+      summary: Soft-deactivate a resource (Admin only)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Resource deactivated }
+  /bookings:
+    get:
+      summary: List personal bookings (or all bookings for Admin with scope=all)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Paginated bookings }
+    post:
+      summary: Create a booking inside a concurrency-safe transaction
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Booking created (PENDING or CONFIRMED) }
+        '409': { description: Overlapping confirmed booking conflict }
+  /bookings/check-conflicts:
+    post:
+      summary: Preview overlapping confirmed bookings for a candidate slot
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Conflict check result }
+  /bookings/{id}:
+    get:
+      summary: Get booking details (owner or Admin only)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Booking details }
+        '403': { description: Forbidden }
+  /bookings/{id}/approve:
+    patch:
+      summary: Approve a PENDING booking (Admin only)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Booking confirmed }
+        '409': { description: Conflict with an existing confirmed booking }
+  /bookings/{id}/reject:
+    patch:
+      summary: Reject a PENDING booking with reason (Admin only)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Booking rejected }
+  /bookings/{id}/cancel:
+    patch:
+      summary: Cancel a PENDING or CONFIRMED booking (Owner or Admin)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Booking cancelled }
+  /notifications:
+    get:
+      summary: List user notifications and unread count
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Notifications list }
+  /notifications/read-all:
+    patch:
+      summary: Mark all notifications as read
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Marked read }
+  /notifications/{id}/read:
+    patch:
+      summary: Mark a single notification as read
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Marked read }
+  /analytics/overview:
+    get:
+      summary: Utilization analytics, peak hours, and status breakdown (Admin only)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Analytics overview }
+  /analytics/audit-logs:
+    get:
+      summary: Recent administrative audit logs (Admin only)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Audit logs }
+  /advisor/recommend:
+    post:
+      summary: Extract requirements from natural language and rank DB-verified resources
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prompt]
+              properties:
+                prompt: { type: string }
+      responses:
+        '200': { description: Ranked recommendations and alternative slots }
+        '400': { description: Invalid prompt or extracted time range }

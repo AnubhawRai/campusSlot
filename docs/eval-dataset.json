@@ -1,0 +1,48 @@
+[
+  {
+    "id": "eval-01-standard-lab",
+    "prompt": "I need a computer lab for 40 students tomorrow between 10 AM and 1 PM with a projector.",
+    "expected": {
+      "resourceType": "COMPUTER_LAB",
+      "minCapacity": 40,
+      "startTime": "10:00",
+      "endTime": "13:00",
+      "equipment": ["projector"]
+    },
+    "category": "exact_extraction"
+  },
+  {
+    "id": "eval-02-ambiguous-morning",
+    "prompt": "Need a meeting room for 10 people tomorrow morning with whiteboard",
+    "expected": {
+      "resourceType": "MEETING_ROOM",
+      "minCapacity": 10,
+      "startTime": "09:00",
+      "endTime": "11:00",
+      "equipment": ["whiteboard"]
+    },
+    "category": "ambiguous_time_phrase"
+  },
+  {
+    "id": "eval-03-invalid-time-range",
+    "prompt": "Book a classroom for 30 students tomorrow from 4 PM to 2 PM",
+    "expectedError": "INVALID_TIME_RANGE",
+    "category": "invalid_time_range"
+  },
+  {
+    "id": "eval-04-no-match-capacity",
+    "prompt": "I need a computer lab for 500 students tomorrow 10 AM to 12 PM",
+    "expectedRecommendationCount": 0,
+    "category": "no_matching_resource"
+  },
+  {
+    "id": "eval-05-missing-details",
+    "prompt": "Find me a seminar hall with microphone",
+    "expected": {
+      "resourceType": "SEMINAR_HALL",
+      "equipment": ["microphone"]
+    },
+    "expectAmbiguityNotice": true,
+    "category": "missing_date_and_time"
+  }
+]

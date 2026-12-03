@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  FACULTY
+  ADMIN
+}
+
+enum ResourceType {
+  CLASSROOM
+  COMPUTER_LAB
+  SEMINAR_HALL
+  MEETING_ROOM
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+}
+
+enum NotificationType {
+  BOOKING_CREATED
+  BOOKING_APPROVED
+  BOOKING_REJECTED
+  BOOKING_CANCELLED
+  BOOKING_REMINDER
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Char(36)
+  name         String   @db.VarChar(120)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.Text
+  role         Role     @default(STUDENT)
+  department   String?  @db.VarChar(120)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  bookings         Booking[]      @relation("UserBookings")
+  reviewedBookings Booking[]      @relation("ReviewedBookings")
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  otpCodes         OtpCode[]
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model OtpCode {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  email     String    @db.VarChar(255)
+  codeHash  String    @map("code_hash") @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, usedAt, expiresAt])
+  @@map("otp_codes")
+}
+
+model Resource {
+  id               String       @id @default(uuid()) @db.Char(36)
+  name             String       @unique @db.VarChar(120)
+  type             ResourceType
+  building         String       @db.VarChar(120)
+  floor            Int
+  capacity         Int
+  equipment        Json
+  description      String       @db.Text
+  requiresApproval Boolean      @default(true) @map("requires_approval")
+  isActive         Boolean      @default(true) @map("is_active")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  bookings Booking[]
+
+  @@index([type, isActive, capacity])
+  @@index([building, isActive])
+  @@map("resources")
+}
+
+model Booking {
+  id                 String        @id @default(uuid()) @db.Char(36)
+  resourceId         String        @map("resource_id") @db.Char(36)
+  userId             String        @map("user_id") @db.Char(36)
+  title              String        @db.VarChar(160)
+  purpose            String        @db.Text
+  expectedAttendees  Int           @map("expected_attendees")
+  startTime          DateTime      @map("start_time") @db.DateTime(3)
+  endTime            DateTime      @map("end_time") @db.DateTime(3)
+  status             BookingStatus @default(PENDING)
+  reviewedBy         String?       @map("reviewed_by") @db.Char(36)
+  reviewedAt         DateTime?     @map("reviewed_at") @db.DateTime(3)
+  rejectionReason    String?       @map("rejection_reason") @db.Text
+  cancellationReason String?       @map("cancellation_reason") @db.Text
+  createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  resource      Resource       @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  user          User           @relation("UserBookings", fields: [userId], references: [id], onDelete: Restrict)
+  reviewer      User?          @relation("ReviewedBookings", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  notifications Notification[]
+
+  @@index([resourceId, status, startTime, endTime])
+  @@index([userId, createdAt])
+  @@index([status, startTime])
+  @@map("bookings")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Char(36)
+  userId    String           @map("user_id") @db.Char(36)
+  bookingId String?          @map("booking_id") @db.Char(36)
+  type      NotificationType
+  title     String           @db.VarChar(160)
+  message   String           @db.Text
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Char(36)
+  actorId    String?  @map("actor_id") @db.Char(36)
+  action     String   @db.VarChar(80)
+  entityType String   @map("entity_type") @db.VarChar(40)
+  entityId   String   @map("entity_id") @db.Char(36)
+  metadata   Json
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
