@@ -1,4 +1,5 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
 # CampusSlot Pro — Smart Campus Resource Booking & Conflict Detection Platform
 
 CampusSlot Pro is a full-stack university resource management platform for discovering classrooms, computer labs, seminar halls, and meeting rooms, submitting bookings, preventing scheduling conflicts at the database level, and finding rooms via a guarded AI Smart Resource Advisor.
@@ -201,3 +202,6 @@ npm.cmd run build
 =======
 # campusSlot
 >>>>>>> df72426a405debffc6823a5838fc875e21c6039b
+=======
+# campusSlot
+>>>>>>> d2a7963dd21c11aa86204a20527126e4d4a8fad1
