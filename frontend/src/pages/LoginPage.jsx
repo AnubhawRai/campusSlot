@@ -68,7 +68,7 @@ export default function LoginPage() {
       const res = await authApi.requestOtp(email.trim());
       setOtpSent(true);
       setDevOtpPreview(res.devOtp || '');
-      toast.success('6-digit OTP generated! Enter the code to sign in.');
+      toast.success(res.devOtp ? '6-digit OTP generated! Enter the code to sign in.' : res.message);
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not generate OTP.'));
     } finally {
@@ -231,7 +231,7 @@ export default function LoginPage() {
 
               {otpSent && (
                 <>
-                  {devOtpPreview && (
+                  {devOtpPreview ? (
                     <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 flex items-center justify-between gap-2">
                       <span>
                         Dev OTP Preview: <strong className="font-mono text-sm">{devOtpPreview}</strong>
@@ -243,6 +243,12 @@ export default function LoginPage() {
                       >
                         Auto-fill
                       </button>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                      OTP generated. If no email provider is configured, set{' '}
+                      <code className="font-mono">ALLOW_DEMO_OTP_PREVIEW=true</code> in backend env
+                      variables for portfolio demo preview.
                     </div>
                   )}
 

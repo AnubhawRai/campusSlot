@@ -15,11 +15,30 @@ const advisorRoutes = require('./routes/advisorRoutes');
 
 const app = express();
 
+// Trust Vercel / reverse proxy X-Forwarded-For headers for accurate rate limiting
+app.set('trust proxy', 1);
+
 app.use(helmet());
 app.use(
   cors({
-    origin: env.FRONTEND_URL,
+    origin(origin, callback) {
+      // Allow non-browser clients (curl, server-to-server, health checks) with no Origin header
+      if (!origin) return callback(null, true);
+
+      const normalized = origin.replace(/\/+$/, '');
+      if (env.FRONTEND_ORIGINS.includes(normalized)) {
+        return callback(null, true);
+      }
+
+      if (env.ALLOW_VERCEL_PREVIEWS && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized)) {
+        return callback(null, true);
+      }
+
+      return callback(new ApiError(403, `Origin ${origin} is not allowed by CORS`, 'CORS_FORBIDDEN'));
+    },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 app.use(express.json({ limit: '1mb' }));

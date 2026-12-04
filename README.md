@@ -156,19 +156,34 @@ npm.cmd run build
 
 ---
 
-## Deployment Instructions
+## Deployment Instructions (Vercel + Remote MySQL)
 
-1. **PostgreSQL (Managed)**: Provision a PostgreSQL 15+ database (Neon, Supabase, or Render PostgreSQL) and run `npx prisma migrate deploy` and `npm run prisma:seed` with `DATABASE_URL` set.
-2. **Backend (Render / Railway)**:
-   - Root directory: `backend`
-   - Build command: `npm install && npx prisma generate`
-   - Start command: `npm start`
-   - Set environment variables: `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL` (your deployed frontend origin), and optionally `GEMINI_API_KEY`.
-3. **Frontend (Vercel)**:
-   - Root directory: `frontend`
-   - Build command: `npm run build`
-   - Output directory: `dist`
-   - Set environment variable: `VITE_API_BASE_URL=https://<your-backend-domain>/api`
+1. **Remote MySQL 8.0 Database (Aiven Free MySQL / Railway / TiDB Cloud)**:
+   - Provision a managed **MySQL 8.0** database (Aiven for MySQL offers a free tier with native foreign keys and `CHECK` constraints).
+   - Copy its connection string (`mysql://USER:PASSWORD@HOST:PORT/campusslot_pro?sslaccept=strict`).
+   - Run schema migrations and seed data once from your local terminal against the remote URL:
+     ```powershell
+     cd backend
+     $env:DATABASE_URL="mysql://USER:PASSWORD@HOST:PORT/campusslot_pro?sslaccept=strict"
+     npx prisma migrate deploy
+     npm.cmd run prisma:seed
+     ```
+2. **Backend on Vercel (Root Directory: `backend`)**:
+   - Uses [backend/api/index.js](backend/api/index.js) + [backend/vercel.json](backend/vercel.json) and runs `prisma generate` automatically via `postinstall` / `vercel-build`.
+   - Set **Environment Variables** in Vercel Backend Project Settings:
+     - `DATABASE_URL`: your remote MySQL URL (never `localhost:3306`)
+     - `NODE_ENV=production`
+     - `JWT_SECRET`: strong random secret (`>= 32` characters, e.g. `openssl rand -hex 32`)
+     - `FRONTEND_URL`: your deployed frontend domain (e.g. `https://campusslot-web.vercel.app`, comma-separated for multiple domains)
+     - `ALLOW_VERCEL_PREVIEWS=false` (set `"true"` only if testing preview URLs)
+     - `ALLOW_DEMO_OTP_PREVIEW=false` (set `"true"` only for portfolio demos without email delivery)
+     - `GEMINI_API_KEY`: optional (leave empty to use deterministic rule-based fallback automatically)
+3. **Frontend on Vercel (Root Directory: `frontend`)**:
+   - Uses [frontend/vercel.json](frontend/vercel.json) for SPA client-side routing rewrites (`/(.*) -> /index.html`).
+   - Build Command: `npm run build` | Output Directory: `dist`
+   - Set **Environment Variable** in Vercel Frontend Project Settings:
+     - `VITE_API_BASE_URL=https://<your-backend-project>.vercel.app/api`
+   - Redeploy the frontend after adding `VITE_API_BASE_URL` so Vite embeds it into the production bundle.
 
 ---
 

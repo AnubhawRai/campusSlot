@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import App from './App.jsx';
+import { resolveApiBaseUrl } from './services/api.js';
 import LoginPage from './pages/LoginPage.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
 import BookingFormPage from './pages/BookingFormPage.jsx';
@@ -69,6 +70,16 @@ describe('CampusSlot Pro Frontend Tests', () => {
     expect(
       screen.getByText(/Smart Campus Resource Booking Without Scheduling Conflicts/i)
     ).toBeInTheDocument();
+  });
+
+  it('normalizes VITE_API_BASE_URL with or without trailing /api', () => {
+    expect(resolveApiBaseUrl('')).toBe('/api');
+    expect(resolveApiBaseUrl('https://campusslot-api.vercel.app')).toBe(
+      'https://campusslot-api.vercel.app/api'
+    );
+    expect(resolveApiBaseUrl('https://campusslot-api.vercel.app/api/')).toBe(
+      'https://campusslot-api.vercel.app/api'
+    );
   });
 
   it('validates Login form email and password before submitting', async () => {

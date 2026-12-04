@@ -163,10 +163,14 @@ async function requestOtp({ email }) {
     );
   });
 
+  const showOtpPreview = env.NODE_ENV !== 'production' || env.ALLOW_DEMO_OTP_PREVIEW;
+
   return {
-    message: 'A 6-digit OTP has been generated for your account.',
+    message: showOtpPreview
+      ? 'A 6-digit OTP has been generated for your account.'
+      : 'OTP generated. Contact your administrator or enable demo preview if SMTP is not configured.',
     expiresInSeconds: OTP_EXPIRY_MINUTES * 60,
-    ...(env.NODE_ENV !== 'production' ? { devOtp: otp } : {}),
+    ...(showOtpPreview ? { devOtp: otp } : {}),
   };
 }
 

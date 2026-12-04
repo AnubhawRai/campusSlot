@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "db:start": "node scripts/startLocalPostgres.js",
+    "postinstall": "prisma generate",
+    "vercel-build": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:migrate:dev": "prisma migrate dev",
@@ -26,7 +27,6 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
-    "embedded-postgres": "^16.16.0-beta.19",
     "prisma": "^6.6.0",
     "supertest": "^7.0.0",
     "vitest": "^3.0.7"
